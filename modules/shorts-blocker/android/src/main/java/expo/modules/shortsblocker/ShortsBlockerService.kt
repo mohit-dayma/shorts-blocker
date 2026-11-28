@@ -166,6 +166,30 @@ class ShortsBlockerService : AccessibilityService(), SharedPreferences.OnSharedP
       } ?: continue
       if (nodes.any { it.isVisibleToUser }) return true
     }
+    // Jetpack Compose exposes testTags as bare resource ids ("ImmersiveVideo", no "pkg:id/"),
+    // and findAccessibilityNodeInfosByViewId doesn't reach Compose's virtual nodes. Walk the tree.
+    val bare = rule.viewIds.filterTo(HashSet()) { !it.contains(":id/") }
+    return bare.isNotEmpty() && treeHasVisibleId(root, bare)
+  }
+
+  private fun treeHasVisibleId(root: AccessibilityNodeInfo, ids: Set<String>): Boolean {
+    val queue = ArrayDeque<AccessibilityNodeInfo>()
+    queue.add(root)
+    var visited = 0
+    while (queue.isNotEmpty() && visited < CAPTURE_NODE_CAP) {
+      val node = queue.removeFirst()
+      visited++
+      val name = node.viewIdResourceName
+      if (name != null && name in ids && node.isVisibleToUser) return true
+      for (i in 0 until node.childCount) {
+        val child = try {
+          node.getChild(i)
+        } catch (e: Exception) {
+          null
+        }
+        if (child != null) queue.add(child)
+      }
+    }
     return false
   }
 

@@ -2,7 +2,8 @@ import type { BlockRule } from '../modules/shorts-blocker';
 
 /**
  * Best-guess view IDs. Apps rename these on updates — verify on the device with
- * capture mode or `adb shell uiautomator dump` and edit them in the app.
+ * capture mode or `adb shell uiautomator dump` and update them here. The app always loads
+ * rules from this file and shows them read-only, so they can't be removed from the phone.
  */
 export const DEFAULT_RULES: BlockRule[] = [
   {
@@ -65,6 +66,18 @@ export const DEFAULT_RULES: BlockRule[] = [
     enabled: true,
   },
   {
+    id: 'x-video-app',
+    label: 'X video player (app)',
+    packages: ['com.twitter.android'],
+    // Compose testTags seen on device (Nov 2026): present in the full-screen player and the
+    // Video tab, absent from the home timeline (inline autoplay stays usable).
+    viewIds: ['ImmersiveVideo', 'VideoTab'],
+    blockWholeApp: false,
+    urlBarIds: [],
+    urlPatterns: [],
+    enabled: true,
+  },
+  {
     id: 'facebook-reels',
     label: 'Facebook Reels',
     packages: ['com.facebook.katana'],
@@ -73,7 +86,7 @@ export const DEFAULT_RULES: BlockRule[] = [
     urlBarIds: [],
     urlPatterns: [],
     enabled: false,
-    note: 'Facebook uses obfuscated view IDs. Turn on capture mode, open Reels, and add an ID that only appears there.',
+    note: 'Facebook uses obfuscated view IDs. Needs an ID unique to Reels, found with capture mode and added in src/defaultRules.ts.',
   },
   {
     id: 'snapchat-spotlight',
@@ -84,6 +97,6 @@ export const DEFAULT_RULES: BlockRule[] = [
     urlBarIds: [],
     urlPatterns: [],
     enabled: false,
-    note: 'Snapchat uses obfuscated view IDs. Turn on capture mode, open Spotlight, and add an ID that only appears there.',
+    note: 'Snapchat uses obfuscated view IDs. Needs an ID unique to Spotlight, found with capture mode and added in src/defaultRules.ts.',
   },
 ];

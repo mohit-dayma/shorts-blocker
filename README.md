@@ -25,7 +25,7 @@ Other behavior:
 - If the same rule fires 3 times within 4 seconds, Back is replaced by Home. This handles sites like Instagram that push several reels into the browser history.
 - Each rule has a blocked counter.
 
-Rules are stored as JSON in SharedPreferences. The service reloads them as soon as they change, so edits in the app take effect immediately.
+Rules are defined in code (`src/defaultRules.ts`) and shown read-only in the app, so view IDs and URL patterns can't be removed from the phone. On every launch the app writes them to SharedPreferences, keeping only each rule's on/off state, and the service reloads them as soon as they change.
 
 ### Default rules
 
@@ -36,6 +36,7 @@ Rules are stored as JSON in SharedPreferences. The service reloads them as soon 
 | TikTok | `com.zhiliaoapp.musically`, `com.ss.android.ugc.trill` (whole app) | On |
 | Browsers | Chrome, Brave, Firefox url bars: `youtube.com/shorts`, `instagram.com/reels`, `instagram.com/reel/`, `tiktok.com` | On |
 | X media viewer (browser) | `x.com/*/status/*/mediaviewer`, `…/video/` | On |
+| X video player (app) | `com.twitter.android`: `ImmersiveVideo`, `VideoTab` | On |
 | Facebook Reels | `com.facebook.katana` | Off, needs IDs from capture mode |
 | Snapchat Spotlight | `com.snapchat.android` | Off, needs IDs from capture mode |
 
@@ -87,7 +88,7 @@ When an app update breaks a rule, or to add a new app:
 1. Turn on **Capture mode** in the app.
 2. Open the screen you want to block in the other app, and scroll around a little.
 3. Come back. Captured IDs are listed per app. Pick one that only appears on that screen, not on screens you want to keep.
-4. Add it to the rule (expand the rule, edit the view IDs, comma-separated). Short IDs (`reel_recycler`) and full IDs (`com.app:id/reel_recycler`) both work.
+4. Add it to the rule's `viewIds` in `src/defaultRules.ts` and rebuild. Short IDs (`reel_recycler`), full IDs (`com.app:id/reel_recycler`) and bare Jetpack Compose tags (`ImmersiveVideo`) all work.
 
 While capture mode is on, browser url bar text is also written to logcat, which helps when writing URL rules:
 

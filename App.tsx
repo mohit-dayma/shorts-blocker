@@ -1,7 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { type ReactNode, useEffect, useState } from 'react';
 import {
-  Alert,
   AppState,
   Platform,
   Pressable,
@@ -9,7 +8,6 @@ import {
   StyleSheet,
   Switch,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -26,32 +24,27 @@ const C = {
   accent: '#ff4d5e',
   ok: '#3ccf7a',
   warn: '#f2b134',
-  input: '#111318',
 };
 
 const Native = ShortsBlocker;
 
+// Rules (IDs, URL patterns, packages) always come from src/defaultRules.ts so they can't be
+// weakened from the phone. Only each rule's on/off state is kept from storage.
 function loadRules(): BlockRule[] {
   if (!Native) return [];
-  const raw = Native.getRules();
-  if (raw) {
-    try {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        // Pick up default rules added in newer versions of the app.
-        const stored = parsed as BlockRule[];
-        const missing = DEFAULT_RULES.filter((d) => !stored.some((r) => r.id === d.id));
-        if (missing.length === 0) return stored;
-        const merged = [...stored, ...missing];
-        Native.setRules(JSON.stringify(merged));
-        return merged;
-      }
-    } catch {
-      // fall through to seeding
-    }
+  let stored: BlockRule[] = [];
+  try {
+    const parsed = JSON.parse(Native.getRules() ?? '[]');
+    if (Array.isArray(parsed)) stored = parsed as BlockRule[];
+  } catch {
+    // ignore, use defaults
   }
-  Native.setRules(JSON.stringify(DEFAULT_RULES));
-  return DEFAULT_RULES;
+  const rules = DEFAULT_RULES.map((d) => {
+    const s = stored.find((r) => r.id === d.id);
+    return s ? { ...d, enabled: s.enabled } : d;
+  });
+  Native.setRules(JSON.stringify(rules));
+  return rules;
 }
 
 type NativeApi = NonNullable<typeof Native>;
@@ -67,12 +60,6 @@ function readSnapshot(native: NativeApi) {
   };
 }
 type Snapshot = ReturnType<typeof readSnapshot>;
-
-const splitList = (s: string) =>
-  s
-    .split(',')
-    .map((x) => x.trim())
-    .filter(Boolean);
 
 export default function App() {
   return (
@@ -99,7 +86,6 @@ function Main() {
   const [snap, setSnap] = useState(() => readSnapshot(native));
   const { serviceOn, batteryOk, master, capture, stats, captured } = snap;
   const [rules, setRules] = useState<BlockRule[]>(loadRules);
-  const [rulesVersion, setRulesVersion] = useState(0);
   const [expanded, setExpanded] = useState<string | null>(null);
 
   const patchSnap = (patch: Partial<Snapshot>) => setSnap((s) => ({ ...s, ...patch }));
@@ -126,19 +112,6 @@ function Main() {
   };
   const updateRule = (id: string, patch: Partial<BlockRule>) =>
     saveRules(rules.map((r) => (r.id === id ? { ...r, ...patch } : r)));
-
-  const resetDefaults = () =>
-    Alert.alert('Reset rules?', 'Replaces all rules and view IDs with the built-in defaults.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Reset',
-        style: 'destructive',
-        onPress: () => {
-          saveRules(DEFAULT_RULES);
-          setRulesVersion((v) => v + 1);
-        },
-      },
-    ]);
 
   const capturedPkgs = Object.keys(captured).sort();
 
@@ -205,13 +178,10 @@ function Main() {
       {/* Rules */}
       <View style={styles.sectionHeader}>
         <Text style={styles.section}>Rules</Text>
-        <Pressable onPress={resetDefaults} hitSlop={8}>
-          <Text style={styles.link}>Reset to defaults</Text>
-        </Pressable>
       </View>
       {rules.map((rule) => (
         <RuleCard
-          key={`${rule.id}:${rulesVersion}`}
+          key={rule.id}
           rule={rule}
           count={stats[rule.id] ?? 0}
           expanded={expanded === rule.id}
@@ -285,9 +255,6 @@ function RuleCard({
   onToggleExpand: () => void;
   onChange: (patch: Partial<BlockRule>) => void;
 }) {
-  const [ids, setIds] = useState(rule.viewIds.join(', '));
-  const [patterns, setPatterns] = useState(rule.urlPatterns.join(', '));
-
   const isBrowser = rule.urlBarIds.length > 0;
 
   return (
@@ -315,35 +282,20 @@ function RuleCard({
           </Text>
           {!rule.blockWholeApp && !isBrowser && (
             <>
-              <Text style={styles.label}>View IDs (comma-separated, short or pkg:id/x)</Text>
-              <TextInput
-                style={styles.input}
-                value={ids}
-                onChangeText={setIds}
-                onEndEditing={() => onChange({ viewIds: splitList(ids) })}
-                autoCapitalize="none"
-                autoCorrect={false}
-                multiline
-                placeholder="reel_recycler, other_id"
-                placeholderTextColor={C.muted}
-              />
+              <Text style={styles.label}>View IDs</Text>
+              <Text style={styles.mono} selectable>
+                {rule.viewIds.length ? rule.viewIds.join('\n') : '(none yet)'}
+              </Text>
             </>
           )}
           {isBrowser && (
             <>
               <Text style={styles.label}>URL bar IDs</Text>
               <Text style={styles.mono}>{rule.urlBarIds.join(', ')}</Text>
-              <Text style={styles.label}>URL patterns (comma-separated, * = wildcard)</Text>
-              <TextInput
-                style={styles.input}
-                value={patterns}
-                onChangeText={setPatterns}
-                onEndEditing={() => onChange({ urlPatterns: splitList(patterns) })}
-                autoCapitalize="none"
-                autoCorrect={false}
-                multiline
-                placeholderTextColor={C.muted}
-              />
+              <Text style={styles.label}>URL patterns</Text>
+              <Text style={styles.mono} selectable>
+                {rule.urlPatterns.join('\n')}
+              </Text>
             </>
           )}
         </View>
@@ -451,17 +403,6 @@ const styles = StyleSheet.create({
   badgeText: { fontSize: 12, fontWeight: '600' },
   label: { color: C.muted, fontSize: 12, marginTop: 10, marginBottom: 4, textTransform: 'uppercase' },
   mono: { color: C.text, fontFamily: 'monospace', fontSize: 12, lineHeight: 18 },
-  input: {
-    backgroundColor: C.input,
-    borderColor: C.border,
-    borderWidth: 1,
-    borderRadius: 8,
-    color: C.text,
-    fontFamily: 'monospace',
-    fontSize: 13,
-    padding: 10,
-    minHeight: 44,
-  },
   capGroup: { borderTopColor: C.border, borderTopWidth: 1, marginTop: 10, paddingTop: 10 },
   capPkg: { color: C.text, fontSize: 14, fontWeight: '600' },
 });
