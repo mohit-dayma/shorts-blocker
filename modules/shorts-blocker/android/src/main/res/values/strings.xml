@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="shorts_blocker_service_label">Shorts Blocker</string>
+  <string name="shorts_blocker_service_description">Watches for YouTube Shorts, Instagram Reels and other short-form video screens and backs out of them.</string>
+</resources>
