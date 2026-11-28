@@ -1,8 +1,10 @@
 package expo.modules.shortsblocker
 
+import android.app.StatusBarManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
@@ -30,12 +32,78 @@ class ShortsBlockerModule : Module() {
     Name("ShortsBlocker")
 
     Function("isServiceEnabled") {
-      val enabled = Settings.Secure.getString(
-        context.contentResolver,
-        Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-      ) ?: return@Function false
-      val ours = serviceComponent()
-      enabled.split(':').any { ComponentName.unflattenFromString(it) == ours }
+      ServiceToggle.isEnabled(context)
+    }
+
+    Function("getPackageName") {
+      context.packageName
+    }
+
+    // ---- pausing (for banking/UPI apps that block while an accessibility service is on) ----
+
+    Function("canManageService") {
+      ServiceToggle.canManage(context)
+    }
+
+    Function("getPausedUntil") {
+      // Double: JS numbers; epoch millis, 0 when not paused.
+      ServiceToggle.pausedUntil(context).toDouble()
+    }
+
+    Function("getPausedFor") {
+      ServiceToggle.pausedFor(context)
+    }
+
+    Function("hasUsageAccess") {
+      PaymentWatchService.hasUsageAccess(context)
+    }
+
+    Function("openUsageAccessSettings") {
+      // Some ROMs reject the package-specific page; fall back to the list.
+      try {
+        startActivity(
+          Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:${context.packageName}"))
+        )
+      } catch (e: Exception) {
+        startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+      }
+    }
+
+    Function("requestNotificationPermission") {
+      if (Build.VERSION.SDK_INT >= 33) {
+        appContext.currentActivity?.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 0)
+      }
+    }
+
+    Function("pause") { minutes: Int ->
+      ServiceToggle.pause(context, minutes)
+    }
+
+    Function("resume") {
+      ServiceToggle.resume(context)
+    }
+
+    Function("getAutoPause") {
+      BlockerPrefs.prefs(context).getBoolean(BlockerPrefs.KEY_AUTO_PAUSE, false)
+    }
+
+    Function("setAutoPause") { enabled: Boolean ->
+      BlockerPrefs.prefs(context).edit().putBoolean(BlockerPrefs.KEY_AUTO_PAUSE, enabled).apply()
+    }
+
+    Function("canRequestAddTile") {
+      Build.VERSION.SDK_INT >= 33
+    }
+
+    Function("requestAddTile") {
+      if (Build.VERSION.SDK_INT >= 33) {
+        context.getSystemService(StatusBarManager::class.java)?.requestAddTileService(
+          ComponentName(context, BlockerTileService::class.java),
+          "Shorts Blocker",
+          Icon.createWithResource(context, R.drawable.ic_shorts_blocker_tile),
+          context.mainExecutor
+        ) { }
+      }
     }
 
     Function("openAccessibilitySettings") {

@@ -2,6 +2,26 @@ import { NativeModule, requireOptionalNativeModule } from 'expo';
 
 declare class ShortsBlockerModule extends NativeModule {
   isServiceEnabled(): boolean;
+  getPackageName(): string;
+  /** True once WRITE_SECURE_SETTINGS has been granted over adb. */
+  canManageService(): boolean;
+  /** Epoch ms the current pause ends at, 0 if not paused. */
+  getPausedUntil(): number;
+  /** Package of the payment app an auto-pause waits on, or null. */
+  getPausedFor(): string | null;
+  /** Usage access lets auto-pause resume as soon as you leave the payment app. */
+  hasUsageAccess(): boolean;
+  openUsageAccessSettings(): void;
+  /** Android 13+: asks for the notification permission (no-op if already decided). */
+  requestNotificationPermission(): void;
+  /** Turns the accessibility service off; auto-resumes after `minutes` if it can. False if nothing happened. */
+  pause(minutes: number): boolean;
+  /** Turns the accessibility service back on. False without the adb grant. */
+  resume(): boolean;
+  getAutoPause(): boolean;
+  setAutoPause(enabled: boolean): void;
+  canRequestAddTile(): boolean;
+  requestAddTile(): void;
   openAccessibilitySettings(): void;
   openAppDetails(): void;
   isIgnoringBatteryOptimizations(): boolean;

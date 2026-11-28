@@ -52,6 +52,11 @@ type NativeApi = NonNullable<typeof Native>;
 function readSnapshot(native: NativeApi) {
   return {
     serviceOn: native.isServiceEnabled(),
+    canManage: native.canManageService(),
+    pausedUntil: native.getPausedUntil(),
+    pausedFor: native.getPausedFor(),
+    usageAccess: native.hasUsageAccess(),
+    autoPause: native.getAutoPause(),
     batteryOk: native.isIgnoringBatteryOptimizations(),
     master: native.getMasterEnabled(),
     capture: native.getCaptureMode(),
@@ -84,7 +89,19 @@ export default function App() {
 function Main() {
   const native = Native!;
   const [snap, setSnap] = useState(() => readSnapshot(native));
-  const { serviceOn, batteryOk, master, capture, stats, captured } = snap;
+  const {
+    serviceOn,
+    canManage,
+    pausedUntil,
+    pausedFor,
+    usageAccess,
+    autoPause,
+    batteryOk,
+    master,
+    capture,
+    stats,
+    captured,
+  } = snap;
   const [rules, setRules] = useState<BlockRule[]>(loadRules);
   const [expanded, setExpanded] = useState<string | null>(null);
 
@@ -97,7 +114,14 @@ function Main() {
     // Counters and captured IDs change in the background service.
     const timer = setInterval(() => {
       if (AppState.currentState === 'active') {
-        setSnap((s) => ({ ...s, stats: native.getStats(), captured: native.getCapturedIds() }));
+        setSnap((s) => ({
+          ...s,
+          serviceOn: native.isServiceEnabled(),
+          pausedUntil: native.getPausedUntil(),
+          pausedFor: native.getPausedFor(),
+          stats: native.getStats(),
+          captured: native.getCapturedIds(),
+        }));
       }
     }, 2000);
     return () => {
@@ -136,6 +160,18 @@ function Main() {
           <Button label="App info" secondary onPress={() => native.openAppDetails()} />
         </View>
       </View>
+
+      {/* Pause for payment apps */}
+      <PauseCard
+        native={native}
+        serviceOn={serviceOn}
+        canManage={canManage}
+        pausedUntil={pausedUntil}
+        pausedFor={pausedFor}
+        usageAccess={usageAccess}
+        autoPause={autoPause}
+        onChanged={() => setSnap(readSnapshot(native))}
+      />
 
       {/* Battery */}
       <View style={styles.card}>
@@ -239,6 +275,138 @@ function Main() {
         )}
       </View>
     </ScrollView>
+  );
+}
+
+const PAUSE_OPTIONS = [5, 15, 60];
+
+function PauseCard({
+  native,
+  serviceOn,
+  canManage,
+  pausedUntil,
+  pausedFor,
+  usageAccess,
+  autoPause,
+  onChanged,
+}: {
+  native: NativeApi;
+  serviceOn: boolean;
+  canManage: boolean;
+  pausedUntil: number;
+  pausedFor: string | null;
+  usageAccess: boolean;
+  autoPause: boolean;
+  onChanged: () => void;
+}) {
+  const paused = !serviceOn && pausedUntil > Date.now();
+  const until = new Date(pausedUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const grantCmd = `adb shell pm grant ${native.getPackageName()} android.permission.WRITE_SECURE_SETTINGS`;
+
+  return (
+    <View style={styles.card}>
+      <Text style={styles.cardTitle}>Pause for payment apps</Text>
+      <Text style={styles.muted}>
+        Banking and UPI apps refuse to run while an accessibility service is on. Pausing turns the
+        service fully off, then back on.
+      </Text>
+
+      {canManage ? (
+        <>
+          {paused ? (
+            <Text style={[styles.muted, { color: C.warn }]}>
+              {pausedFor
+                ? `Paused while you're in the payment app (at most until ${until})`
+                : `Paused until ${until}`}
+            </Text>
+          ) : null}
+          <View style={styles.btnRow}>
+            {serviceOn ? (
+              PAUSE_OPTIONS.map((m) => (
+                <Button
+                  key={m}
+                  label={m < 60 ? `${m} min` : `${m / 60} hr`}
+                  secondary
+                  onPress={() => {
+                    native.pause(m);
+                    onChanged();
+                  }}
+                />
+              ))
+            ) : (
+              <Button
+                label={paused ? 'Resume now' : 'Turn on'}
+                onPress={() => {
+                  native.resume();
+                  onChanged();
+                }}
+              />
+            )}
+          </View>
+          <View style={[styles.row, { marginTop: 12 }]}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.cardTitle}>Auto-pause</Text>
+              <Text style={styles.muted}>
+                Pause when GPay, PhonePe, Paytm, BHIM, CRED or a bank app opens.{' '}
+                {usageAccess
+                  ? 'Blocking resumes as soon as you leave it (15 min at most).'
+                  : 'Blocking resumes after 15 min.'}{' '}
+                If the app still complains, close and reopen it once.
+              </Text>
+            </View>
+            <Toggle
+              value={autoPause}
+              onValueChange={(v) => {
+                native.setAutoPause(v);
+                if (v) native.requestNotificationPermission();
+                onChanged();
+              }}
+            />
+          </View>
+          {autoPause && !usageAccess && (
+            <>
+              <Text style={[styles.muted, { color: C.warn }]}>
+                Allow Usage access so blocking resumes as soon as you leave the payment app, instead
+                of after 15 min.
+              </Text>
+              <View style={styles.btnRow}>
+                <Button label="Allow usage access" onPress={() => native.openUsageAccessSettings()} />
+              </View>
+            </>
+          )}
+          {native.canRequestAddTile() && (
+            <View style={styles.btnRow}>
+              <Button label="Add Quick Settings tile" secondary onPress={() => native.requestAddTile()} />
+            </View>
+          )}
+        </>
+      ) : (
+        <>
+          <Text style={styles.muted}>
+            To pause and resume automatically, connect the phone over USB and run this once:
+          </Text>
+          <Text style={[styles.mono, styles.cmd]} selectable>
+            {grantCmd}
+          </Text>
+          <Text style={styles.muted}>
+            Without it, you can still turn the service off here, but you have to switch it back on
+            in Accessibility settings.
+          </Text>
+          {serviceOn && (
+            <View style={styles.btnRow}>
+              <Button
+                label="Turn off service"
+                secondary
+                onPress={() => {
+                  native.pause(0);
+                  onChanged();
+                }}
+              />
+            </View>
+          )}
+        </>
+      )}
+    </View>
   );
 }
 
@@ -403,6 +571,13 @@ const styles = StyleSheet.create({
   badgeText: { fontSize: 12, fontWeight: '600' },
   label: { color: C.muted, fontSize: 12, marginTop: 10, marginBottom: 4, textTransform: 'uppercase' },
   mono: { color: C.text, fontFamily: 'monospace', fontSize: 12, lineHeight: 18 },
+  cmd: {
+    backgroundColor: C.bg,
+    borderRadius: 8,
+    padding: 10,
+    marginTop: 8,
+    marginBottom: 4,
+  },
   capGroup: { borderTopColor: C.border, borderTopWidth: 1, marginTop: 10, paddingTop: 10 },
   capPkg: { color: C.text, fontSize: 14, fontWeight: '600' },
 });

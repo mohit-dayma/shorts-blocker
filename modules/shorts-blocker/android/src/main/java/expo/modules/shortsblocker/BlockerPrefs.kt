@@ -26,6 +26,24 @@ object BlockerPrefs {
   const val KEY_STATS = "stats"
   const val KEY_CAPTURED = "captured_ids"
   const val KEY_CAPTURE_CLEARED_AT = "captured_cleared_at"
+  const val KEY_PAUSED_UNTIL = "paused_until"
+  const val KEY_PAUSED_FOR = "paused_for"
+  const val KEY_AUTO_PAUSE = "auto_pause_payments"
+
+  /** Banking/UPI apps that refuse to run while a third-party accessibility service is on. */
+  val PAYMENT_PACKAGES = setOf(
+    "com.google.android.apps.nbu.paisa.user", // Google Pay
+    "com.phonepe.app",
+    "net.one97.paytm",
+    "in.org.npci.upiapp", // BHIM
+    "com.dreamplug.androidapp", // CRED
+    "com.sbi.lotusintouch", // SBI YONO
+    "com.csam.icici.bank.imobile",
+    "com.snapwork.hdfc",
+    "com.axis.mobile",
+    "com.msf.kbank.mobile", // Kotak
+    "com.fss.pnbpsp", // PNB
+  )
 
   fun prefs(context: Context): SharedPreferences =
     context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)

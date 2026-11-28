@@ -24,6 +24,15 @@ class ShortsBlockerService : AccessibilityService(), SharedPreferences.OnSharedP
     private const val CAPTURE_FLUSH_DELAY_MS = 1500L
     private const val ESCALATE_AFTER = 3
     private const val ESCALATE_WINDOW_MS = 4000L
+
+    @Volatile private var instance: ShortsBlockerService? = null
+
+    /** Turns the running service off without WRITE_SECURE_SETTINGS. It can't turn itself back on. */
+    fun disableRunning(): Boolean {
+      val s = instance ?: return false
+      s.disableSelf()
+      return true
+    }
   }
 
   private val handler = Handler(Looper.getMainLooper())
@@ -31,6 +40,7 @@ class ShortsBlockerService : AccessibilityService(), SharedPreferences.OnSharedP
 
   @Volatile private var masterEnabled = true
   @Volatile private var captureMode = false
+  @Volatile private var autoPause = false
   @Volatile private var rulesByPackage: Map<String, List<BlockRule>> = emptyMap()
 
   private val lastCheckAt = HashMap<String, Long>()
@@ -43,6 +53,7 @@ class ShortsBlockerService : AccessibilityService(), SharedPreferences.OnSharedP
 
   override fun onServiceConnected() {
     super.onServiceConnected()
+    instance = this
     prefs = BlockerPrefs.prefs(this)
     prefs.registerOnSharedPreferenceChangeListener(this)
     reloadAll()
@@ -50,6 +61,7 @@ class ShortsBlockerService : AccessibilityService(), SharedPreferences.OnSharedP
   }
 
   override fun onDestroy() {
+    if (instance === this) instance = null
     if (::prefs.isInitialized) {
       flushCaptured()
       prefs.unregisterOnSharedPreferenceChangeListener(this)
@@ -65,6 +77,7 @@ class ShortsBlockerService : AccessibilityService(), SharedPreferences.OnSharedP
   private fun reloadAll() {
     masterEnabled = prefs.getBoolean(BlockerPrefs.KEY_MASTER, true)
     captureMode = prefs.getBoolean(BlockerPrefs.KEY_CAPTURE, false)
+    autoPause = prefs.getBoolean(BlockerPrefs.KEY_AUTO_PAUSE, false)
     reloadRules()
     loadCaptured()
   }
@@ -86,6 +99,7 @@ class ShortsBlockerService : AccessibilityService(), SharedPreferences.OnSharedP
   override fun onSharedPreferenceChanged(sp: SharedPreferences?, key: String?) {
     when (key) {
       BlockerPrefs.KEY_RULES -> reloadRules()
+      BlockerPrefs.KEY_AUTO_PAUSE -> autoPause = prefs.getBoolean(BlockerPrefs.KEY_AUTO_PAUSE, false)
       BlockerPrefs.KEY_MASTER -> masterEnabled = prefs.getBoolean(BlockerPrefs.KEY_MASTER, true)
       BlockerPrefs.KEY_CAPTURE -> {
         captureMode = prefs.getBoolean(BlockerPrefs.KEY_CAPTURE, false)
@@ -105,6 +119,15 @@ class ShortsBlockerService : AccessibilityService(), SharedPreferences.OnSharedP
     if (event == null || !::prefs.isInitialized) return
     val pkg = event.packageName?.toString() ?: return
     if (pkg == packageName) return
+
+    if (autoPause &&
+      event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+      pkg in BlockerPrefs.PAYMENT_PACKAGES &&
+      ServiceToggle.canManage(this) // without it we couldn't come back on
+    ) {
+      // Get out of the way before the payment app checks for accessibility services.
+      if (ServiceToggle.pause(this, ServiceToggle.DEFAULT_PAUSE_MINUTES, pkg)) return
+    }
 
     if (captureMode) maybeCapture(pkg)
     if (!masterEnabled) return

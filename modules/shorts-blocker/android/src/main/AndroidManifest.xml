@@ -1,5 +1,22 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:tools="http://schemas.android.com/tools">
   <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+  <!-- Auto-pause: keeps a small foreground service running while you're in a payment app. -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <!-- Shows the "paused · Resume now" notification while that service runs. -->
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+  <!-- Usage access, to see when you leave the payment app (the accessibility service is off then). -->
+  <uses-permission
+    android:name="android.permission.PACKAGE_USAGE_STATS"
+    tools:ignore="ProtectedPermissions" />
+  <!-- Lets the app switch its own accessibility service on/off (pause for payment apps).
+       Can't be granted from the phone, only with:
+       adb shell pm grant dev.local.shortsblocker android.permission.WRITE_SECURE_SETTINGS -->
+  <uses-permission
+    android:name="android.permission.WRITE_SECURE_SETTINGS"
+    tools:ignore="ProtectedPermissions" />
 
   <application>
     <service
@@ -14,5 +31,37 @@
         android:name="android.accessibilityservice"
         android:resource="@xml/shorts_blocker_service" />
     </service>
+
+    <service
+      android:name="expo.modules.shortsblocker.BlockerTileService"
+      android:exported="true"
+      android:icon="@drawable/ic_shorts_blocker_tile"
+      android:label="@string/shorts_blocker_service_label"
+      android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+      <intent-filter>
+        <action android:name="android.service.quicksettings.action.QS_TILE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+        android:value="true" />
+    </service>
+
+    <service
+      android:name="expo.modules.shortsblocker.PaymentWatchService"
+      android:exported="false"
+      android:foregroundServiceType="specialUse">
+      <property
+        android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="Watches which app is in front while blocking is paused for a payment, to resume blocking when the user leaves the payment app." />
+    </service>
+
+    <!-- Exported only so BOOT_COMPLETED reaches it; the resume alarm uses an explicit intent. -->
+    <receiver
+      android:name="expo.modules.shortsblocker.ResumeReceiver"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+      </intent-filter>
+    </receiver>
   </application>
 </manifest>

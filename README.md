@@ -81,6 +81,24 @@ adb shell settings put secure enabled_accessibility_services dev.local.shortsblo
 adb shell settings put secure accessibility_enabled 1
 ```
 
+## Payment and banking apps
+
+GPay, PhonePe, Paytm, BHIM, CRED and most bank apps refuse to run while a third-party accessibility service is on ("an app is running in the background…"). Turning off the master switch isn't enough: the service has to be switched off in Android itself. The app can do that for you, and turn it back on afterwards, once you grant it permission to change secure settings. Do this once over USB:
+
+```bash
+adb shell pm grant dev.local.shortsblocker android.permission.WRITE_SECURE_SETTINGS
+```
+
+The grant lasts until you uninstall the app. After that:
+
+- **Pause buttons** (5 min / 15 min / 1 hr) in the app turn the service off, and it comes back on by itself.
+- **Quick Settings tile** "Shorts Blocker": tap it to pause for 15 minutes, tap again to resume. On Android 13+ there's an **Add Quick Settings tile** button in the app. On older versions, add it from the tile editor.
+- **Auto-pause** (off by default) pauses for 15 minutes as soon as a payment app opens. The payment app may check before the service is off; if it still complains, close it and open it again. The package list is `PAYMENT_PACKAGES` in `BlockerPrefs.kt`.
+
+Without the grant you can still turn the service off from the app, but you have to turn it back on in Accessibility settings.
+
+The resume uses an in-app timer plus an alarm. Android 12+ doesn't allow exact alarms by default, so if the app process has been killed, resuming can be a few minutes late. A pause still in progress during a reboot is picked up again after boot.
+
 ## Finding view IDs (capture mode)
 
 When an app update breaks a rule, or to add a new app:
@@ -114,12 +132,15 @@ src/defaultRules.ts             Built-in rules, seeded on first run
 modules/shorts-blocker/         Local Expo module (Android only)
   index.ts, src/                JS bindings and types
   android/src/main/
-    AndroidManifest.xml         Service declaration and battery permission
+    AndroidManifest.xml         Services, receiver and permissions
     res/xml/shorts_blocker_service.xml   Accessibility service config
     java/expo/modules/shortsblocker/
       ShortsBlockerService.kt   The blocker
       ShortsBlockerModule.kt    Functions exposed to JS
       BlockerPrefs.kt           Shared storage for rules, stats and capture
+      ServiceToggle.kt          Pause/resume the service (needs the adb grant)
+      BlockerTileService.kt     Quick Settings tile
+      ResumeReceiver.kt         Ends a timed pause; restores it after reboot
 assets/source/                  SVG sources for the icon and splash
 ```
 
