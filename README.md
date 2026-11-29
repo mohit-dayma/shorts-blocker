@@ -37,6 +37,9 @@ Rules are defined in code (`src/defaultRules.ts`) and shown read-only in the app
 | Browsers | Chrome, Brave, Firefox url bars: `youtube.com/shorts`, `instagram.com/reels`, `instagram.com/reel/`, `tiktok.com` | On |
 | X media viewer (browser) | `x.com/*/status/*/mediaviewer`, `…/video/` | On |
 | X video player (app) | `com.twitter.android`: `ImmersiveVideo`, `VideoTab` | On |
+| Reddit videos (browser) | `v.redd.it`, `reddit.com/link/*/video/` | On |
+| Reddit video player (app) | `com.reddit.frontpage` | Off, needs IDs from capture mode |
+| Reddit (whole app) | `com.reddit.frontpage` (whole app) | Off |
 | Facebook Reels | `com.facebook.katana` | Off, needs IDs from capture mode |
 | Snapchat Spotlight | `com.snapchat.android` | Off, needs IDs from capture mode |
 
@@ -121,6 +124,7 @@ adb logcat -s ShortsBlocker:*
 - **Reels inside a feed** (e.g. a reel autoplaying in the Instagram web home feed) aren't blocked by URL rules, because the address stays `instagram.com`.
 - **Chrome's hidden toolbar:** when you scroll, Chrome slides the url bar away. While it's hidden its text may read as the placeholder, so navigation that happens while the toolbar is hidden can be missed until it reappears.
 - **X media viewer** uses the same URL for photos and videos, so full-screen photos are blocked too.
+- **Reddit video posts** in a browser use the same `/comments/` URL as text posts, so only direct video links (`v.redd.it`) and the standalone player page are blocked. Videos playing inline in the feed aren't.
 - **Facebook and Snapchat** use obfuscated view IDs that change often.
 - Only Chrome, Brave and Firefox are listed for URL rules. Add other browsers' package and url bar ID to a rule if you use them.
 
