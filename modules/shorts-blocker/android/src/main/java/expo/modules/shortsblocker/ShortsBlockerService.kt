@@ -57,6 +57,7 @@ class ShortsBlockerService : AccessibilityService(), SharedPreferences.OnSharedP
     prefs = BlockerPrefs.prefs(this)
     prefs.registerOnSharedPreferenceChangeListener(this)
     reloadAll()
+    Watchdog.schedule(this)
     Log.i(TAG, "Service connected; ${rulesByPackage.size} packages watched")
   }
 

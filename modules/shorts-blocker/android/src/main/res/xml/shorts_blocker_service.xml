@@ -5,4 +5,5 @@
   android:accessibilityFlags="flagReportViewIds|flagIncludeNotImportantViews"
   android:canRetrieveWindowContent="true"
   android:notificationTimeout="150"
-  android:description="@string/shorts_blocker_service_description" />
+  android:description="@string/shorts_blocker_service_description"
+  android:settingsActivity="dev.local.shortsblocker.MainActivity" />

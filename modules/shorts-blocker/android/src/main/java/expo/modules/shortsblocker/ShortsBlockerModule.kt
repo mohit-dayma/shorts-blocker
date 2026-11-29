@@ -31,6 +31,14 @@ class ShortsBlockerModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("ShortsBlocker")
 
+    OnCreate {
+      try {
+        Watchdog.schedule(context)
+      } catch (e: Exception) {
+        // No context yet; the service and boot receiver arm it too.
+      }
+    }
+
     Function("isServiceEnabled") {
       ServiceToggle.isEnabled(context)
     }
@@ -89,6 +97,31 @@ class ShortsBlockerModule : Module() {
 
     Function("setAutoPause") { enabled: Boolean ->
       BlockerPrefs.prefs(context).edit().putBoolean(BlockerPrefs.KEY_AUTO_PAUSE, enabled).apply()
+    }
+
+    // ---- staying on ----
+
+    Function("getKeepOn") {
+      Watchdog.keepOn(context)
+    }
+
+    Function("setKeepOn") { on: Boolean ->
+      Watchdog.setKeepOn(context, on)
+    }
+
+    // ---- home-screen icon ----
+
+    Function("isIconHidden") {
+      LauncherIcon.isHidden(context)
+    }
+
+    Function("setIconHidden") { hidden: Boolean ->
+      LauncherIcon.setHidden(context, hidden)
+    }
+
+    /** False when hidden apps get no App-info stand-in icon (stock Android 10+ shows one). */
+    Function("isStandInIconShown") {
+      LauncherIcon.standInIconShown(context)
     }
 
     Function("canRequestAddTile") {

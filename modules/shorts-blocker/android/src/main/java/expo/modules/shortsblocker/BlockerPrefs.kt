@@ -29,6 +29,7 @@ object BlockerPrefs {
   const val KEY_PAUSED_UNTIL = "paused_until"
   const val KEY_PAUSED_FOR = "paused_for"
   const val KEY_AUTO_PAUSE = "auto_pause_payments"
+  const val KEY_KEEP_ON = "keep_service_on"
 
   /** Banking/UPI apps that refuse to run while a third-party accessibility service is on. */
   val PAYMENT_PACKAGES = setOf(

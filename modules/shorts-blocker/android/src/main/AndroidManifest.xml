@@ -55,12 +55,13 @@
         android:value="Watches which app is in front while blocking is paused for a payment, to resume blocking when the user leaves the payment app." />
     </service>
 
-    <!-- Exported only so BOOT_COMPLETED reaches it; the resume alarm uses an explicit intent. -->
+    <!-- Exported only so BOOT_COMPLETED reaches it; the resume and watchdog alarms use explicit intents. -->
     <receiver
       android:name="expo.modules.shortsblocker.ResumeReceiver"
       android:exported="true">
       <intent-filter>
         <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
       </intent-filter>
     </receiver>
   </application>

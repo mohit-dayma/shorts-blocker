@@ -10,7 +10,8 @@ import java.util.Date
 /**
  * Quick Settings tile: tap to pause the blocker (and its accessibility service) for
  * [ServiceToggle.DEFAULT_PAUSE_MINUTES] minutes, tap again to resume. Needs the adb grant;
- * without it the tile opens the app.
+ * without it the tile opens the app. Long-press opens the app too (MainActivity handles
+ * QS_TILE_PREFERENCES), which is how you get in while the home-screen icon is hidden.
  */
 class BlockerTileService : TileService() {
 
@@ -50,7 +51,8 @@ class BlockerTileService : TileService() {
   }
 
   private fun openApp() {
-    val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return
+    // Not getLaunchIntentForPackage: there's none while the home-screen icon is hidden.
+    val launch = LauncherIcon.openAppIntent(this) ?: return
     if (Build.VERSION.SDK_INT >= 34) {
       startActivityAndCollapse(
         PendingIntent.getActivity(this, 0, launch, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)

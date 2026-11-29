@@ -4,8 +4,6 @@ on:
   workflow_dispatch:
   push:
     branches: [master]
-    paths:
-      - .github/workflows/build-apk.yml
 
 jobs:
   build:

@@ -57,6 +57,9 @@ function readSnapshot(native: NativeApi) {
     pausedFor: native.getPausedFor(),
     usageAccess: native.hasUsageAccess(),
     autoPause: native.getAutoPause(),
+    keepOn: native.getKeepOn(),
+    iconHidden: native.isIconHidden(),
+    standInIcon: native.isStandInIconShown(),
     batteryOk: native.isIgnoringBatteryOptimizations(),
     master: native.getMasterEnabled(),
     capture: native.getCaptureMode(),
@@ -96,6 +99,9 @@ function Main() {
     pausedFor,
     usageAccess,
     autoPause,
+    keepOn,
+    iconHidden,
+    standInIcon,
     batteryOk,
     master,
     capture,
@@ -159,6 +165,24 @@ function Main() {
           <Button label="Accessibility settings" onPress={() => native.openAccessibilitySettings()} />
           <Button label="App info" secondary onPress={() => native.openAppDetails()} />
         </View>
+        {canManage && (
+          <View style={[styles.row, { marginTop: 12 }]}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.cardTitle}>Keep it on</Text>
+              <Text style={styles.muted}>
+                If the service gets switched off (by the phone, a cleaner app or Settings), it&apos;s
+                turned back on within about 15 minutes. Use Pause to turn it off for a while.
+              </Text>
+            </View>
+            <Toggle
+              value={keepOn}
+              onValueChange={(v) => {
+                native.setKeepOn(v);
+                setSnap(readSnapshot(native));
+              }}
+            />
+          </View>
+        )}
       </View>
 
       {/* Pause for payment apps */}
@@ -191,6 +215,42 @@ function Main() {
               />
             </View>
           </>
+        )}
+      </View>
+
+      {/* Home-screen icon */}
+      <View style={styles.card}>
+        <Row>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.cardTitle}>Hide app icon</Text>
+            <Text style={styles.muted}>
+              Removes only the home-screen icon; blocking keeps working. Don&apos;t use your
+              launcher&apos;s “Hide apps” instead: on some phones it freezes the app, and that switches
+              the accessibility service off.
+            </Text>
+          </View>
+          <Toggle
+            value={iconHidden}
+            onValueChange={(v) => {
+              native.setIconHidden(v);
+              setSnap(readSnapshot(native));
+            }}
+          />
+        </Row>
+        <Text style={styles.muted}>
+          To open the app while it&apos;s hidden: long-press the Shorts Blocker Quick Settings tile, or
+          go to Accessibility settings → Shorts Blocker → Settings. Add the tile before hiding.
+        </Text>
+        {iconHidden && standInIcon && (
+          <Text style={[styles.muted, { color: C.warn }]}>
+            Your launcher may still show a placeholder icon that opens App info. Grant the adb
+            permission (see Pause for payment apps), then turn this off and on again to remove it.
+          </Text>
+        )}
+        {native.canRequestAddTile() && (
+          <View style={styles.btnRow}>
+            <Button label="Add Quick Settings tile" secondary onPress={() => native.requestAddTile()} />
+          </View>
         )}
       </View>
 
@@ -373,11 +433,6 @@ function PauseCard({
                 <Button label="Allow usage access" onPress={() => native.openUsageAccessSettings()} />
               </View>
             </>
-          )}
-          {native.canRequestAddTile() && (
-            <View style={styles.btnRow}>
-              <Button label="Add Quick Settings tile" secondary onPress={() => native.requestAddTile()} />
-            </View>
           )}
         </>
       ) : (

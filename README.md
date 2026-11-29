@@ -75,7 +75,8 @@ adb install -r app/build/outputs/apk/release/app-release.apk
    ```bash
    adb shell dumpsys deviceidle whitelist +dev.local.shortsblocker
    ```
-4. **Avoid "Force stop"**: on some phones it switches the accessibility service off, and you have to enable it again.
+4. **Avoid "Force stop"**: on some phones it switches the accessibility service off, and you have to enable it again. With the adb grant below, **Keep it on** turns it back on for you.
+5. **Hiding the app:** use **Hide app icon** in the app, not your launcher's "Hide apps" / app lock. On some phones (e.g. vivo) the launcher feature freezes the whole app, which switches the accessibility service off.
 
 Shell access can also turn the service on directly:
 
@@ -99,6 +100,20 @@ The grant lasts until you uninstall the app. After that:
 - **Auto-pause** (off by default) pauses for 15 minutes as soon as a payment app opens. The payment app may check before the service is off; if it still complains, close it and open it again. The package list is `PAYMENT_PACKAGES` in `BlockerPrefs.kt`.
 
 Without the grant you can still turn the service off from the app, but you have to turn it back on in Accessibility settings.
+
+The grant also enables **Keep it on** (on by default). About every 15 minutes, after a reboot and after an app update, it turns the service back on if something switched it off (a vendor cleaner, force stop, Settings) and no pause is running. To turn the service off for a while, use a pause, or turn Keep it on off first.
+
+## Hiding the app icon
+
+**Hide app icon** removes only the home-screen icon. The app's launcher entry is an `<activity-alias>` (added by `plugins/withHideableLauncherIcon.js`), and hiding disables just that alias, so the accessibility service, the tile and auto-pause keep running.
+
+To open the app while the icon is hidden:
+
+- Long-press the **Shorts Blocker** Quick Settings tile (add the tile first), or
+- Go to **Accessibility settings → Shorts Blocker → Settings**, or
+- `adb shell am start -n dev.local.shortsblocker/.MainActivity`
+
+Since Android 10, launchers show a placeholder icon that opens App info for apps with a hidden icon. With the adb grant, hiding also sets the global `show_hidden_icon_apps_enabled` setting to 0, which removes that placeholder (for all apps), and showing the icon again sets it back to 1.
 
 The resume uses an in-app timer plus an alarm. Android 12+ doesn't allow exact alarms by default, so if the app process has been killed, resuming can be a few minutes late. A pause still in progress during a reboot is picked up again after boot.
 
@@ -144,7 +159,10 @@ modules/shorts-blocker/         Local Expo module (Android only)
       BlockerPrefs.kt           Shared storage for rules, stats and capture
       ServiceToggle.kt          Pause/resume the service (needs the adb grant)
       BlockerTileService.kt     Quick Settings tile
-      ResumeReceiver.kt         Ends a timed pause; restores it after reboot
+      ResumeReceiver.kt         Ends a timed pause; restores it after reboot; runs the watchdog
+      Watchdog.kt               "Keep it on": turns the service back on if it was switched off
+      LauncherIcon.kt           Hides/shows the home-screen icon
+plugins/withHideableLauncherIcon.js   Moves the launcher entry onto a toggleable activity-alias
 assets/source/                  SVG sources for the icon and splash
 ```
 

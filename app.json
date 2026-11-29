@@ -31,7 +31,8 @@
           "imageWidth": 220,
           "resizeMode": "contain"
         }
-      ]
+      ],
+      "./plugins/withHideableLauncherIcon"
     ]
   }
 }

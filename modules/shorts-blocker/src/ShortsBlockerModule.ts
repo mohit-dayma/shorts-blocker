@@ -20,6 +20,14 @@ declare class ShortsBlockerModule extends NativeModule {
   resume(): boolean;
   getAutoPause(): boolean;
   setAutoPause(enabled: boolean): void;
+  /** "Keep it on": turn the service back on if something switches it off (needs the adb grant). */
+  getKeepOn(): boolean;
+  setKeepOn(on: boolean): void;
+  isIconHidden(): boolean;
+  /** Hides/shows only the home-screen icon; the service keeps running. */
+  setIconHidden(hidden: boolean): void;
+  /** True if the launcher shows an App-info stand-in icon for apps with a hidden icon. */
+  isStandInIconShown(): boolean;
   canRequestAddTile(): boolean;
   requestAddTile(): void;
   openAccessibilitySettings(): void;
