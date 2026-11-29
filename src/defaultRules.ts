@@ -94,12 +94,13 @@ export const DEFAULT_RULES: BlockRule[] = [
     id: 'reddit-video-app',
     label: 'Reddit video player (app)',
     packages: ['com.reddit.frontpage'],
-    viewIds: [],
+    // "fbp" = full-bleed player, the full-screen swipeable video viewer (seen on device, Nov 2026).
+    // The home feed uses feed_lazy_column/post_unit instead, so inline feed videos stay usable.
+    viewIds: ['fbp_screen', 'fbp_vertical_pager'],
     blockWholeApp: false,
     urlBarIds: [],
     urlPatterns: [],
-    enabled: false,
-    note: 'Needs an ID unique to the full-screen video player (not the home feed), found with capture mode and added in src/defaultRules.ts. Until then, use "Reddit (whole app)".',
+    enabled: true,
   },
   {
     id: 'reddit-app',

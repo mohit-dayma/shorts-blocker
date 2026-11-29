@@ -38,7 +38,7 @@ Rules are defined in code (`src/defaultRules.ts`) and shown read-only in the app
 | X media viewer (browser) | `x.com/*/status/*/mediaviewer`, `…/video/` | On |
 | X video player (app) | `com.twitter.android`: `ImmersiveVideo`, `VideoTab` | On |
 | Reddit videos (browser) | `v.redd.it`, `reddit.com/link/*/video/` | On |
-| Reddit video player (app) | `com.reddit.frontpage` | Off, needs IDs from capture mode |
+| Reddit video player (app) | `com.reddit.frontpage`: `fbp_screen`, `fbp_vertical_pager` | On |
 | Reddit (whole app) | `com.reddit.frontpage` (whole app) | Off |
 | Facebook Reels | `com.facebook.katana` | Off, needs IDs from capture mode |
 | Snapchat Spotlight | `com.snapchat.android` | Off, needs IDs from capture mode |
